@@ -9,8 +9,22 @@ export interface MenuItemWrite {
   items: MenuItemWrite[];
 }
 
-const RESOURCE_TYPES = new Set(["PRODUCT", "COLLECTION", "PAGE", "BLOG", "ARTICLE", "METAOBJECT"]);
-const PLAIN_TYPES = new Set(["FRONTPAGE", "CATALOG", "COLLECTIONS", "SEARCH"]);
+export const MENU_RESOURCE_TYPES = new Set(["PRODUCT", "COLLECTION", "PAGE", "BLOG", "ARTICLE", "METAOBJECT"]);
+export const MENU_PLAIN_TYPES = new Set(["FRONTPAGE", "CATALOG", "COLLECTIONS", "SEARCH"]);
+
+export function normalizeMenuUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (trimmed === "/") return "/";
+  try {
+    const parsed = new URL(trimmed);
+    const pathname = parsed.pathname.replace(/\/+$/, "");
+    return `${parsed.protocol}//${parsed.host}${pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return trimmed.replace(/\/+$/, "") || "/";
+  }
+}
 
 export function resourceHandleFromMenuItem(item: { type: string; url: string | null }): string | null {
   if (!item.url) return null;
@@ -44,11 +58,11 @@ function remapOne(item: MenuItemNode, ids: Map<string, string>): MenuItemWrite |
   if (type === "HTTP") {
     return item.url ? { title: item.title, type: "HTTP", url: item.url, tags, items: [] } : null;
   }
-  if (PLAIN_TYPES.has(type)) return { title: item.title, type, tags, items: [] };
+  if (MENU_PLAIN_TYPES.has(type)) return { title: item.title, type, tags, items: [] };
   if (type === "SHOP_POLICY") {
     return item.url && /^https?:\/\//i.test(item.url) ? { title: item.title, type: "HTTP", url: item.url, tags, items: [] } : null;
   }
-  if (RESOURCE_TYPES.has(type)) {
+  if (MENU_RESOURCE_TYPES.has(type)) {
     const handle = item.resourceHandle;
     const resourceType = menuTypeToResource(type);
     const resourceId = handle && resourceType ? ids.get(idKey(resourceType, handle)) : undefined;

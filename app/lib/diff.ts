@@ -1,3 +1,4 @@
+import { MENU_PLAIN_TYPES, MENU_RESOURCE_TYPES, normalizeMenuUrl } from "./menus";
 import { stableStringify } from "./stable";
 import type {
   CollectionPayload,
@@ -5,6 +6,8 @@ import type {
   FieldRules,
   FingerprintedRecord,
   MatchReason,
+  MenuItemNode,
+  MenuPayload,
   ProductPayload,
   ResourceType,
   SyncRecord,
@@ -15,6 +18,7 @@ const EMPTY_RULES: FieldRules = { skipPrice: false, skipInventory: false };
 export function projectForDiff(record: SyncRecord, rules: FieldRules = EMPTY_RULES): unknown {
   if (record.type === "product") return projectProduct(record.payload, rules);
   if (record.type === "collection") return projectCollection(record.payload);
+  if (record.type === "menu") return projectMenu(record.payload);
   return record.payload;
 }
 
@@ -169,4 +173,43 @@ function projectCollection(payload: unknown): unknown {
     })),
     manualProductHandles: smart ? [] : collection.productHandles,
   };
+}
+
+function projectMenu(payload: unknown): unknown {
+  const menu = payload as MenuPayload;
+  if (!menu || !Array.isArray(menu.items)) return payload;
+  return {
+    handle: menu.handle,
+    title: menu.title,
+    items: projectMenuItems(menu.items, 1),
+  };
+}
+
+function projectMenuItems(items: MenuItemNode[], depth: number): unknown[] {
+  if (depth > 3) return [];
+  const projected: unknown[] = [];
+  for (const item of items) {
+    const type = (item.type || "HTTP").toUpperCase();
+    const tags = [...(item.tags ?? [])].sort();
+    const children = depth < 3 ? projectMenuItems(item.items ?? [], depth + 1) : [];
+    if (MENU_PLAIN_TYPES.has(type)) {
+      projected.push({ title: item.title, type, tags, items: children });
+      continue;
+    }
+    if (MENU_RESOURCE_TYPES.has(type) && item.resourceHandle) {
+      projected.push({ title: item.title, type, resourceHandle: item.resourceHandle, tags, items: children });
+      continue;
+    }
+    if (type === "SHOP_POLICY") {
+      if (item.url && /^https?:\/\//i.test(item.url)) {
+        projected.push({ title: item.title, type: "HTTP", url: normalizeMenuUrl(item.url), tags, items: children });
+      }
+      continue;
+    }
+    const url = normalizeMenuUrl(item.url);
+    if (url) {
+      projected.push({ title: item.title, type: "HTTP", url, tags, items: children });
+    }
+  }
+  return projected;
 }

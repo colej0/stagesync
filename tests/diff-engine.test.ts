@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { diffRecords } from "../app/lib/diff";
 import { orderDiffEntries } from "../app/lib/order";
 import { SYNC_DEPENDENCY_ORDER } from "../app/lib/types";
-import type { ProductVariantPayload } from "../app/lib/types";
+import type { MenuPayload, ProductVariantPayload } from "../app/lib/types";
 import { product, record } from "./helpers";
 
 describe("diff matching", () => {
@@ -37,6 +37,42 @@ describe("diff matching", () => {
     expect(diffRecords([source], [destination], { skipPrice: true, skipInventory: false })[0]?.action).toBe("unchanged");
     const renamed = product("hat", { title: "Cap", variants: [variant("hat-sku", "20.00")] });
     expect(diffRecords([renamed], [destination], { skipPrice: true, skipInventory: false })[0]?.action).toBe("update");
+  });
+
+  it("treats synced customer-account and plain/resource menus as unchanged across stores", () => {
+    const sourceMenu: MenuPayload = {
+      handle: "customer-account-main-menu",
+      title: "Customer account main menu",
+      items: [
+        { title: "Shop", type: "FRONTPAGE", url: "https://navguard-dev-test.myshopify.com/", resourceHandle: null, tags: [], items: [] },
+        { title: "Orders", type: "CUSTOMER_ACCOUNT_PAGE", url: "https://shopify.com/12345/account/orders", resourceHandle: null, tags: [], items: [] },
+        { title: "Summer", type: "COLLECTION", url: "https://navguard-dev-test.myshopify.com/collections/summer/", resourceHandle: "summer", tags: ["b", "a"], items: [] },
+      ],
+    };
+    const destMenuAfterSync: MenuPayload = {
+      handle: "customer-account-main-menu",
+      title: "Customer account main menu",
+      items: [
+        { title: "Shop", type: "FRONTPAGE", url: "https://stagesync-dest-test.myshopify.com", resourceHandle: null, tags: [], items: [] },
+        { title: "Orders", type: "HTTP", url: "https://shopify.com/12345/account/orders/", resourceHandle: null, tags: [], items: [] },
+        { title: "Summer", type: "COLLECTION", url: "/collections/summer", resourceHandle: "summer", tags: ["a", "b"], items: [] },
+      ],
+    };
+    const unchanged = diffRecords(
+      [record("menu", "customer-account-main-menu", sourceMenu)],
+      [record("menu", "customer-account-main-menu", destMenuAfterSync)],
+    );
+    expect(unchanged[0]?.action).toBe("unchanged");
+
+    const renamedDest: MenuPayload = {
+      ...destMenuAfterSync,
+      items: destMenuAfterSync.items.map((item, idx) => (idx === 1 ? { ...item, title: "My Orders" } : item)),
+    };
+    const updated = diffRecords(
+      [record("menu", "customer-account-main-menu", sourceMenu)],
+      [record("menu", "customer-account-main-menu", renamedDest)],
+    );
+    expect(updated[0]?.action).toBe("update");
   });
 
   it("orders work by dependency and then match key", () => {
