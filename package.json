@@ -8,7 +8,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "prisma generate && remix vite:build",
+    "build": "node --input-type=commonjs -e \"const fs=require('fs');if(fs.existsSync('public/stagesync-demo.mp4.b64')){fs.writeFileSync('public/stagesync-demo.mp4',Buffer.from(fs.readFileSync('public/stagesync-demo.mp4.b64','utf8'),'base64'));}\" && prisma generate && remix vite:build",
     "start": "prisma migrate deploy && remix-serve ./build/server/index.js",
     "dev": "shopify app dev",
     "setup": "prisma generate && prisma migrate deploy",
