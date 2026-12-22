@@ -268,30 +268,42 @@ function normalizeMenuItem(node: Node): MenuItemNode {
   };
 }
 
+const CONDITION_RELATION_ALIAS: Record<string, string> = {
+  CollectionSourceInclusionConditionProductTag: "tagRelation",
+  CollectionSourceInclusionConditionProductTitle: "titleRelation",
+  CollectionSourceInclusionConditionProductType: "typeRelation",
+  CollectionSourceInclusionConditionProductVendor: "vendorRelation",
+  CollectionSourceInclusionConditionVariantPrice: "priceRelation",
+};
+
 function normalizeCondition(node: Node): CollectionCondition | null {
   const typename = text(node.__typename);
+  // The collections query aliases `relation` per condition type (aliased name), but accept plain `relation` too.
+  const alias = CONDITION_RELATION_ALIAS[typename];
+  const relation = text(alias ? node[alias] : undefined) || text(node.relation);
+  const values = Array.isArray(node.values) ? node.values.filter((value): value is string => typeof value === "string") : [];
   if (typename === "CollectionSourceInclusionConditionProductTag") {
-    return {
-      kind: "product_tag",
-      relation: text(node.relation),
-      matchType: text(node.matchType) || "ANY",
-      values: Array.isArray(node.values) ? node.values.filter((value): value is string => typeof value === "string") : [],
-    };
+    return { kind: "product_tag", relation, matchType: text(node.matchType) || "ANY", values };
   }
-  if (typename === "CollectionSourceInclusionConditionProductTitle") {
-    return { kind: "product_title", relation: text(node.relation), value: text(node.value) };
-  }
-  if (typename === "CollectionSourceInclusionConditionProductType") {
-    return { kind: "product_type", relation: text(node.relation), value: text(node.value) };
-  }
-  if (typename === "CollectionSourceInclusionConditionProductVendor") {
-    return { kind: "product_vendor", relation: text(node.relation), value: text(node.value) };
+  if (
+    typename === "CollectionSourceInclusionConditionProductTitle" ||
+    typename === "CollectionSourceInclusionConditionProductType" ||
+    typename === "CollectionSourceInclusionConditionProductVendor"
+  ) {
+    const kind =
+      typename === "CollectionSourceInclusionConditionProductTitle"
+        ? "product_title"
+        : typename === "CollectionSourceInclusionConditionProductType"
+          ? "product_type"
+          : "product_vendor";
+    // 2026-10: these conditions expose `values: [String!]!` (not `value`) plus `matchType`.
+    return { kind, relation, matchType: text(node.matchType) || "ANY", values };
   }
   if (typename === "CollectionSourceInclusionConditionVariantPrice") {
     const value = record(node.value);
     return {
       kind: "variant_price",
-      relation: text(node.relation),
+      relation,
       amount: text(value?.amount) || "0",
       currencyCode: text(value?.currencyCode) || "USD",
     };

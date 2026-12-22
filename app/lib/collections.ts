@@ -88,11 +88,19 @@ function conditionInput(condition: CollectionSourceModel["conditions"][number]):
         },
       };
     case "product_title":
-      return { productTitle: { relation: condition.relation, value: condition.value ?? "" } };
     case "product_type":
-      return { productType: { relation: condition.relation, value: condition.value ?? "" } };
-    case "product_vendor":
-      return { productVendor: { relation: condition.relation, value: condition.value ?? "" } };
+    case "product_vendor": {
+      // 2026-10 inputs take `values: [String!]!` and a required `matchType`.
+      const values = condition.values ?? (condition.value != null ? [condition.value] : []);
+      const key = condition.kind === "product_title" ? "productTitle" : condition.kind === "product_type" ? "productType" : "productVendor";
+      return {
+        [key]: {
+          relation: condition.relation,
+          values,
+          matchType: condition.matchType === "ALL" ? "ALL" : "ANY",
+        },
+      };
+    }
     case "variant_price":
       return {
         variantPrice: {

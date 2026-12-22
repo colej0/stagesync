@@ -56,11 +56,13 @@ const COLLECTIONS = `#graphql
               matchType
               conditions {
                 __typename
-                ... on CollectionSourceInclusionConditionProductTag { relation values matchType }
-                ... on CollectionSourceInclusionConditionProductTitle { relation value }
-                ... on CollectionSourceInclusionConditionProductType { relation value }
-                ... on CollectionSourceInclusionConditionProductVendor { relation value }
-                ... on CollectionSourceInclusionConditionVariantPrice { relation value { amount currencyCode } }
+                # relation is a different enum on each condition type, so alias it to avoid
+                # GraphQL field-conflict errors when the fragments are merged.
+                ... on CollectionSourceInclusionConditionProductTag { tagRelation: relation values matchType }
+                ... on CollectionSourceInclusionConditionProductTitle { titleRelation: relation values matchType }
+                ... on CollectionSourceInclusionConditionProductType { typeRelation: relation values matchType }
+                ... on CollectionSourceInclusionConditionProductVendor { vendorRelation: relation values matchType }
+                ... on CollectionSourceInclusionConditionVariantPrice { priceRelation: relation value { amount currencyCode } }
               }
               selections(first: 100) {
                 pageInfo { hasNextPage }
