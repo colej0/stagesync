@@ -1,10 +1,10 @@
 # StageSync: Store Copy & Staging
 # Embedded Admin app. No Protected Customer Data scopes. No write_themes.
 
-name = "StageSync"
-handle = "stagesync"
-client_id = ""
-application_url = "https://stagesync.example.com"
+name = "StageSync: Store Copy Staging"
+handle = "stagesync-store-copy-staging"
+client_id = "179eb4510b26b39b37d5f4abc9e4bc61"
+application_url = "https://stagesync-hie9.onrender.com"
 embedded = true
 
 [build]
@@ -16,8 +16,8 @@ scopes = "write_products,write_online_store_navigation,write_content,write_metao
 
 [auth]
 redirect_urls = [
-  "https://stagesync.example.com/auth/callback",
-  "https://stagesync.example.com/auth/session-token",
+  "https://stagesync-hie9.onrender.com/auth/callback",
+  "https://stagesync-hie9.onrender.com/auth/session-token",
 ]
 
 [webhooks]
