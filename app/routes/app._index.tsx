@@ -1,5 +1,5 @@
 import type { LoaderFunctionArgs } from "@remix-run/node";
-import { useLoaderData } from "@remix-run/react";
+import { Link, useLoaderData } from "@remix-run/react";
 import { connectionHealth } from "../lib/health";
 import { featuresFor, effectivePlan, managedPricingUrl, PLAN_CATALOG } from "../lib/plans";
 import prisma from "../db.server";
@@ -79,7 +79,7 @@ export default function Dashboard() {
               {data.pairs.map((pair) => (
                 <s-table-row key={pair.id}>
                   <s-table-cell>
-                    <s-link href={`/app/pairs/${pair.id}`}>{pair.source}</s-link>
+                    <Link to={`/app/pairs/${pair.id}`} style={{ color: "#005bd3", textDecoration: "underline" }}>{pair.source}</Link>
                   </s-table-cell>
                   <s-table-cell>{pair.destination}</s-table-cell>
                   <s-table-cell>{pair.plan}</s-table-cell>
@@ -90,7 +90,7 @@ export default function Dashboard() {
             </s-table-body>
           </s-table>
         )}
-        <s-link href="/app/pairs">Manage pairs</s-link>
+        <Link to="/app/pairs" style={{ color: "#005bd3", textDecoration: "underline" }}>Manage pairs</Link>
       </s-section>
     </s-page>
   );

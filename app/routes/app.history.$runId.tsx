@@ -1,5 +1,5 @@
 import type { LoaderFunctionArgs } from "@remix-run/node";
-import { useLoaderData } from "@remix-run/react";
+import { Link, useLoaderData } from "@remix-run/react";
 import prisma from "../db.server";
 import { statusLabel } from "../components/embedded";
 import { requireAdmin } from "../services/request.server";
@@ -57,7 +57,7 @@ export default function RunDetail() {
             {run.summary.warning ? ` ${run.summary.warning}` : ""}
           </s-paragraph>
         ) : null}
-        <s-link href={`/app/pairs/${run.pairId}`}>Back to the pair</s-link>
+        <Link to={`/app/pairs/${run.pairId}`} style={{ color: "#005bd3", textDecoration: "underline" }}>Back to the pair</Link>
       </s-section>
       <s-section heading="Items">
         {run.items.length === 0 ? (
