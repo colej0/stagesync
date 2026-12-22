@@ -1,0 +1,42 @@
+:root {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background: #f6f6f7;
+  color: #1a1a1a;
+  font-family: "Inter", "Segoe UI", Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+}
+
+.public {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.25rem 4rem;
+}
+
+.public h1 {
+  font-size: 1.85rem;
+  line-height: 1.2;
+  margin: 0 0 0.5rem;
+}
+
+.public h2 {
+  font-size: 1.15rem;
+  margin: 1.75rem 0 0.4rem;
+}
+
+.public p,
+.public li {
+  font-size: 1rem;
+}
+
+.public a {
+  color: #0b5cab;
+}
+
+.public .lede {
+  color: #3d4246;
+  margin-top: 0;
+}
