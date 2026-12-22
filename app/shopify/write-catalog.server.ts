@@ -23,14 +23,26 @@ const COMMENT_POLICIES = new Set(["AUTO_PUBLISHED", "CLOSED", "MODERATED"]);
 
 export function createCatalogWriter(
   admin: AdminGraphql,
-  options: { locationId?: string | null; sleep?: (ms: number) => Promise<void> } = {},
+  options: {
+    locationId?: string | null;
+    /** Lazily resolves the destination location on the first product write (after caps/blocks are checked). */
+    resolveLocationId?: () => Promise<string | null>;
+    sleep?: (ms: number) => Promise<void>;
+  } = {},
 ): CatalogWriter {
   const client = throttledAdmin(admin, options.sleep);
+  let resolved: Promise<string | null> | null = null;
+  const locationFor = (skipInventory: boolean): Promise<string | null> => {
+    if (skipInventory) return Promise.resolve(null);
+    if (!options.resolveLocationId) return Promise.resolve(options.locationId ?? null);
+    resolved ??= options.resolveLocationId().catch(() => null);
+    return resolved;
+  };
   return {
     async upsert(request) {
       switch (request.record.type) {
         case "product":
-          return writeProduct(client, request, options.locationId ?? null);
+          return writeProduct(client, request, await locationFor(request.rules.skipInventory));
         case "collection":
           return writeCollection(client, request);
         case "page":

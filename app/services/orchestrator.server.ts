@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import prisma from "../db.server";
 import { featuresFor, effectivePlan } from "../lib/plans";
 import { parseResourceConfig, parseScheduleHour, resolveFieldRules } from "../lib/config";
+import type { AdminGraphql } from "../shopify/graphql.server";
 import { executeSyncPlan } from "../lib/runner";
 import { planRollback, snapshotFromRecords, type SafetySnapshotData } from "../lib/rollback";
 import { selectDuePairs } from "../lib/schedule";
@@ -313,7 +314,6 @@ async function executePair(pair: PairWithShops, plan: PlanTier, mode: "dry_run" 
   const source = await adminFor(pair.sourceShop.domain);
   const destination = await adminFor(pair.destinationShop.domain);
   const [sourceRecords, destinationRecords] = await Promise.all([fetchCatalog(source), fetchCatalog(destination)]);
-  const locationId = mode === "sync" ? await fetchLocationId(destination) : null;
   const config = parseResourceConfig(pair.resourceConfig) ?? DEFAULT_RESOURCE_CONFIG;
   return executeSyncPlan({
     mode,
@@ -321,7 +321,14 @@ async function executePair(pair: PairWithShops, plan: PlanTier, mode: "dry_run" 
     config,
     source: sourceRecords,
     destination: destinationRecords,
-    writer: mode === "sync" ? createCatalogWriter(destination, { locationId }) : undefined,
+    // The location is looked up lazily on the first product write, so the Free-tier cap
+    // and other blocks are evaluated first and an over-cap run never touches locations.
+    writer:
+      mode === "sync"
+        ? createCatalogWriter(destination, {
+            resolveLocationId: () => lookupInventoryLocation(destination, config, plan),
+          })
+        : undefined,
     snapshot: async () => snapshotFromRecords(destinationRecords, new Date().toISOString()),
   });
 }
@@ -348,6 +355,29 @@ async function deliverSummary(
     });
   } catch (error) {
     console.error(`[stagesync] summary webhook failed for pair ${pair.id}`);
+  }
+}
+
+/**
+ * Finds the destination location used for inventory quantities. StageSync does not request
+ * read_locations, so Shopify may deny this query; in that case (or on any other lookup
+ * failure) return null so products still sync without inventoryQuantities.
+ */
+async function lookupInventoryLocation(
+  destination: AdminGraphql,
+  config: ResourceConfig,
+  plan: PlanTier,
+): Promise<string | null> {
+  if (!config.products) return null;
+  if (resolveFieldRules(config, plan).rules.skipInventory) return null;
+  try {
+    return await fetchLocationId(destination);
+  } catch (error) {
+    console.warn(
+      "[stagesync] destination location lookup unavailable; syncing products without inventory quantities:",
+      error instanceof Error ? error.message : error,
+    );
+    return null;
   }
 }
 
