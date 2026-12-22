@@ -107,9 +107,31 @@ export async function runDryRun(pairId: string, shopDomain: string) {
     triggeredByShop: normalizeShopDomain(shopDomain),
     status: "RUNNING",
   });
-  const result = await executePair(pair, plan, "dry_run");
-  await persistExecution(run.id, result, null);
-  return { runId: run.id, result };
+  try {
+    const result = await executePair(pair, plan, "dry_run");
+    await persistExecution(run.id, result, null);
+    return { runId: run.id, result };
+  } catch (error) {
+    await markRunFailed(run.id, error, "Dry-run failed before it could finish.");
+    throw error;
+  }
+}
+
+async function markRunFailed(runId: string, error: unknown, fallback: string) {
+  const message =
+    error instanceof Response
+      ? (fallback + " (" + error.status + " " + error.statusText + ")").trim()
+      : error instanceof Error && error.message
+        ? error.message
+        : fallback;
+  try {
+    await prisma.syncRun.updateMany({
+      where: { id: runId, status: { in: ["QUEUED", "RUNNING"] } },
+      data: { status: "FAILED", error: message.slice(0, 1000), finishedAt: new Date() },
+    });
+  } catch (updateError) {
+    console.error("[stagesync] could not mark run " + runId + " as failed", updateError);
+  }
 }
 
 export async function startSync(pairId: string, shopDomain: string) {
@@ -160,8 +182,23 @@ export async function rollbackPair(pairId: string, shopDomain: string) {
     triggeredByShop: normalizeShopDomain(shopDomain),
     status: "RUNNING",
   });
+  try {
+    await finalizeRollbackRun(run.id, results, failed.length);
+  } catch (error) {
+    await markRunFailed(run.id, error, "Rollback failed before it could finish.");
+    throw error;
+  }
+  return { runId: run.id, failed: failed.length };
+}
+
+async function finalizeRollbackRun(
+  runId: string,
+  results: Awaited<ReturnType<typeof applyRestore>>,
+  failedCount: number,
+) {
+  const failed = { length: failedCount };
   await prisma.syncRun.update({
-    where: { id: run.id },
+    where: { id: runId },
     data: {
       status: failed.length ? "FAILED" : "SUCCEEDED",
       finishedAt: new Date(),
@@ -182,7 +219,7 @@ export async function rollbackPair(pairId: string, shopDomain: string) {
   if (results.length) {
     await prisma.syncRunItem.createMany({
       data: results.map((result, position) => ({
-        syncRunId: run.id,
+        syncRunId: runId,
         resourceType: "rollback",
         matchKey: result.matchKey,
         action: result.error ? "failed" : result.action,
@@ -192,7 +229,6 @@ export async function rollbackPair(pairId: string, shopDomain: string) {
       })),
     });
   }
-  return { runId: run.id, failed: failed.length };
 }
 
 export async function runDueSyncs(now = new Date()) {
@@ -248,7 +284,13 @@ export async function processQueue(limit = 20): Promise<string[]> {
 }
 
 async function executeQueuedRun(runId: string) {
-  const run = await prisma.syncRun.findUnique({ where: { id: runId }, include: { storePair: { include: pairInclude } } });
+  let run: Awaited<ReturnType<typeof loadQueuedRun>>;
+  try {
+    run = await loadQueuedRun(runId);
+  } catch (error) {
+    await markRunFailed(runId, error, "Sync failed before it could start.");
+    return;
+  }
   if (!run) return;
   try {
     const result = await executePair(run.storePair, run.planAtRun, "sync");
@@ -258,13 +300,13 @@ async function executeQueuedRun(runId: string) {
     }
     await deliverSummary(run.storePair, run.id, run.planAtRun, result.summary, "sync");
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Sync failed before it could write.";
     console.error(`[stagesync] run ${runId} failed`);
-    await prisma.syncRun.update({
-      where: { id: runId },
-      data: { status: "FAILED", error: message, finishedAt: new Date() },
-    });
+    await markRunFailed(runId, error, "Sync failed before it could write.");
   }
+}
+
+function loadQueuedRun(runId: string) {
+  return prisma.syncRun.findUnique({ where: { id: runId }, include: { storePair: { include: pairInclude } } });
 }
 
 async function executePair(pair: PairWithShops, plan: PlanTier, mode: "dry_run" | "sync") {

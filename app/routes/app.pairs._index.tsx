@@ -1,5 +1,5 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
-import { Link, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
+import { Form, Link, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
 import { featuresFor } from "../lib/plans";
 import prisma from "../db.server";
 import { Notice } from "../components/embedded";
@@ -71,15 +71,15 @@ export default function Pairs() {
         ) : null}
       </s-section>
       <s-section heading="Generate a code on this source store">
-        <form method="post">
+        <Form method="post">
           <input type="hidden" name="intent" value="generate" />
           <s-button type="submit" variant="primary" loading={pending === "generate" ? true : undefined}>
             Generate pairing code
           </s-button>
-        </form>
+        </Form>
       </s-section>
       <s-section heading="Enter a code on this destination store">
-        <form method="post">
+        <Form method="post">
           <s-stack direction="block" gap="base">
             <input type="hidden" name="intent" value="redeem" />
             <s-text-field label="6-digit pairing code" name="code" required defaultValue="" />
@@ -87,7 +87,7 @@ export default function Pairs() {
               Connect stores
             </s-button>
           </s-stack>
-        </form>
+        </Form>
       </s-section>
       <s-section heading="Existing pairs">
         {data.pairs.length === 0 ? (

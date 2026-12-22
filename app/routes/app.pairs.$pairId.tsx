@@ -1,6 +1,6 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "@remix-run/node";
 import { redirect } from "@remix-run/node";
-import { useActionData, useLoaderData, useNavigation } from "@remix-run/react";
+import { Form, useActionData, useLoaderData, useNavigation } from "@remix-run/react";
 import { configFromForm } from "../lib/config";
 import { connectionHealth } from "../lib/health";
 import { featuresFor, effectivePlan, managedPricingUrl } from "../lib/plans";
@@ -137,7 +137,7 @@ export default function PairDetail() {
       </s-section>
 
       <s-section heading="What to copy">
-        <form method="post">
+        <Form method="post">
           <input type="hidden" name="intent" value="save-config" />
           <s-stack direction="block" gap="base">
             {RESOURCES.map(([name, label]) => (
@@ -159,11 +159,11 @@ export default function PairDetail() {
               Save selection
             </s-button>
           </s-stack>
-        </form>
+        </Form>
       </s-section>
 
       <s-section heading="Dry-run">
-        <form method="post">
+        <Form method="post">
           <s-stack direction="block" gap="base">
             <input type="hidden" name="intent" value="dry-run" />
             <s-paragraph>Compare the stores and list creates, updates, and unchanged records. Nothing is written.</s-paragraph>
@@ -171,12 +171,12 @@ export default function PairDetail() {
               Preview diff
             </s-button>
           </s-stack>
-        </form>
+        </Form>
         {preview ? <Preview preview={preview} /> : null}
       </s-section>
 
       <s-section heading="Sync">
-        <form method="post">
+        <Form method="post">
           <s-stack direction="block" gap="base">
             <input type="hidden" name="intent" value="sync" />
             <s-paragraph>
@@ -186,12 +186,12 @@ export default function PairDetail() {
               Run sync
             </s-button>
           </s-stack>
-        </form>
+        </Form>
       </s-section>
 
       <s-section heading="Rollback">
         {pair.features.snapshots ? (
-          <form method="post">
+          <Form method="post">
             <s-stack direction="block" gap="base">
               <input type="hidden" name="intent" value="rollback" />
               <s-paragraph>
@@ -203,7 +203,7 @@ export default function PairDetail() {
                 Restore snapshot
               </s-button>
             </s-stack>
-          </form>
+          </Form>
         ) : (
           <s-paragraph>Rollback snapshots are included with Pro and Agency.</s-paragraph>
         )}
@@ -211,7 +211,7 @@ export default function PairDetail() {
 
       <s-section heading="Daily sync">
         {pair.features.schedule ? (
-          <form method="post">
+          <Form method="post">
             <s-stack direction="block" gap="base">
               <input type="hidden" name="intent" value="schedule" />
               <s-checkbox label="Run this pair once a day" name="scheduleEnabled" defaultChecked={checked(pair.scheduleEnabled)} />
@@ -226,7 +226,7 @@ export default function PairDetail() {
                 Save schedule
               </s-button>
             </s-stack>
-          </form>
+          </Form>
         ) : (
           <s-paragraph>Daily sync is included with Pro and Agency.</s-paragraph>
         )}
@@ -234,7 +234,7 @@ export default function PairDetail() {
 
       <s-section heading="Run summary webhook">
         {pair.features.summaries ? (
-          <form method="post">
+          <Form method="post">
             <s-stack direction="block" gap="base">
               <input type="hidden" name="intent" value="webhook" />
               <s-text-field
@@ -247,14 +247,14 @@ export default function PairDetail() {
                 Save webhook
               </s-button>
             </s-stack>
-          </form>
+          </Form>
         ) : (
           <s-paragraph>Slack and webhook summaries are included with Agency.</s-paragraph>
         )}
       </s-section>
 
       <s-section heading="Disconnect">
-        <form method="post">
+        <Form method="post">
           <s-stack direction="block" gap="base">
             <input type="hidden" name="intent" value="disconnect" />
             <s-paragraph>Disconnect stops scheduled syncs. Run history stays available.</s-paragraph>
@@ -262,7 +262,7 @@ export default function PairDetail() {
               Disconnect pair
             </s-button>
           </s-stack>
-        </form>
+        </Form>
       </s-section>
     </s-page>
   );

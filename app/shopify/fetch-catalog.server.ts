@@ -144,7 +144,7 @@ const DEFINITIONS = `#graphql
   }
 `;
 
-const METAOBJECTS = `#graphql
+export const METAOBJECTS = `#graphql
   query StageSyncMetaobjects($type: String!, $cursor: String) {
     metaobjects(type: $type, first: 50, after: $cursor) {
       pageInfo { hasNextPage endCursor }
@@ -157,7 +157,6 @@ const METAOBJECTS = `#graphql
             ... on Product { handle }
             ... on Collection { handle }
             ... on Page { handle }
-            ... on Blog { handle }
             ... on Article { handle blog { handle } }
             ... on Metaobject { handle type }
           }
