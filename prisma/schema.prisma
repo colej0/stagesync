@@ -1,0 +1,183 @@
+// StageSync stores shop sessions, pairing, sync history, and structural snapshots.
+// It does not store customers, orders, or checkout data.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Offline and online OAuth sessions. Shape required by
+/// @shopify/shopify-app-session-storage-prisma.
+model Session {
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean?
+  locale              String?
+  collaborator        Boolean?
+  emailVerified       Boolean?
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+
+  @@index([shop])
+}
+
+model Shop {
+  id                         String    @id @default(cuid())
+  domain                     String    @unique
+  name                       String?
+  plan                       PlanTier  @default(FREE)
+  subscriptionId             String?
+  subscriptionName           String?
+  subscriptionStatus         String?
+  installedAt                DateTime  @default(now())
+  uninstalledAt              DateTime?
+  pairingFailures            Int       @default(0)
+  pairingFailureWindowStart  DateTime?
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
+
+  sourcePairs      StorePair[]   @relation("SourceShop")
+  destinationPairs StorePair[]   @relation("DestinationShop")
+  pairingCodes     PairingCode[]
+
+  @@index([plan])
+}
+
+enum PlanTier {
+  FREE
+  PRO
+  AGENCY
+}
+
+/// Single-use 6-digit code. The raw code is returned once and only the HMAC is stored.
+model PairingCode {
+  id        String    @id @default(cuid())
+  shopId    String
+  shop      Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  codeHash  String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([codeHash])
+  @@index([shopId, createdAt])
+}
+
+model StorePair {
+  id                String     @id @default(cuid())
+  sourceShopId      String
+  sourceShop        Shop       @relation("SourceShop", fields: [sourceShopId], references: [id], onDelete: Cascade)
+  destinationShopId String
+  destinationShop   Shop       @relation("DestinationShop", fields: [destinationShopId], references: [id], onDelete: Cascade)
+  status            PairStatus @default(CONNECTED)
+  resourceConfig    Json
+  scheduleEnabled   Boolean    @default(false)
+  scheduleHourUtc   Int        @default(6)
+  scheduleEnabledAt DateTime?
+  webhookUrl        String?
+  lastSyncAt        DateTime?
+  lastScheduledAt   DateTime?
+  disconnectedAt    DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  runs      SyncRun[]
+  snapshots SafetySnapshot[]
+
+  @@unique([sourceShopId, destinationShopId])
+  @@index([destinationShopId])
+  @@index([status, scheduleEnabled])
+}
+
+enum PairStatus {
+  CONNECTED
+  DISCONNECTED
+}
+
+model SyncRun {
+  id              String     @id @default(cuid())
+  storePairId     String
+  storePair       StorePair  @relation(fields: [storePairId], references: [id], onDelete: Cascade)
+  mode            SyncMode
+  status          RunStatus
+  trigger         RunTrigger
+  planAtRun       PlanTier
+  priority        Boolean    @default(false)
+  triggeredByShop String?
+  summary         Json?
+  error           String?
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  createdAt       DateTime   @default(now())
+
+  items    SyncRunItem[]
+  snapshot SafetySnapshot?
+
+  @@index([storePairId, createdAt])
+  @@index([status, priority, createdAt])
+}
+
+enum SyncMode {
+  DRY_RUN
+  SYNC
+  ROLLBACK
+}
+
+enum RunStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  BLOCKED
+}
+
+enum RunTrigger {
+  MANUAL
+  SCHEDULED
+  ROLLBACK
+}
+
+model SyncRunItem {
+  id           String   @id @default(cuid())
+  syncRunId    String
+  syncRun      SyncRun  @relation(fields: [syncRunId], references: [id], onDelete: Cascade)
+  resourceType String
+  matchKey     String
+  action       String
+  title        String?
+  error        String?
+  warning      String?
+  sourceId     String?
+  destId       String?
+  position     Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  @@index([syncRunId, position])
+}
+
+/// Destination collections, menus, and redirects captured before a push.
+model SafetySnapshot {
+  id          String    @id @default(cuid())
+  storePairId String
+  storePair   StorePair @relation(fields: [storePairId], references: [id], onDelete: Cascade)
+  syncRunId   String?   @unique
+  syncRun     SyncRun?  @relation(fields: [syncRunId], references: [id], onDelete: SetNull)
+  payload     Json
+  restoredAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([storePairId, createdAt])
+}

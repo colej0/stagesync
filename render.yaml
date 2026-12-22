@@ -1,0 +1,60 @@
+# Render blueprint for StageSync.
+# PostgreSQL + a Node 22 web service. The cron service signs and calls the web service.
+# Do not put Shopify secrets in this file. Set the sync:false keys in the Render dashboard.
+
+services:
+  - type: web
+    name: stagesync
+    runtime: node
+    plan: starter
+    region: oregon
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: stagesync-db
+          property: connectionString
+      - key: SHOPIFY_API_KEY
+        sync: false
+      - key: SHOPIFY_API_SECRET
+        sync: false
+      - key: SHOPIFY_APP_URL
+        sync: false
+      - key: SCOPES
+        value: write_products,write_online_store_navigation,write_content,write_metaobject_definitions,write_metaobjects
+      - key: SHOPIFY_APP_HANDLE
+        sync: false
+      - key: CRON_SECRET
+        generateValue: true
+
+  - type: cron
+    name: stagesync-daily-sync
+    runtime: node
+    plan: starter
+    region: oregon
+    schedule: "15 * * * *"
+    buildCommand: npm ci --include=dev
+    startCommand: node scripts/trigger-cron.mjs
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: SHOPIFY_APP_URL
+        sync: false
+      - key: CRON_SECRET
+        fromService:
+          type: web
+          name: stagesync
+          envVarKey: CRON_SECRET
+
+databases:
+  - name: stagesync-db
+    plan: basic
+    region: oregon
+    databaseName: stagesync
+    user: stagesync

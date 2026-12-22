@@ -1,0 +1,43 @@
+{
+  "name": "stagesync",
+  "private": true,
+  "version": "0.1.0",
+  "description": "StageSync copies and re-syncs Shopify catalog content between stores with dry-run diffs, idempotent updates, and no customer data.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "prisma generate && remix vite:build",
+    "start": "prisma migrate deploy && remix-serve ./build/server/index.js",
+    "dev": "shopify app dev",
+    "setup": "prisma generate && prisma migrate deploy",
+    "typecheck": "prisma generate && tsc --noEmit",
+    "test": "vitest run",
+    "prisma": "prisma",
+    "deploy": "shopify app deploy"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.1",
+    "@remix-run/node": "^2.17.5",
+    "@remix-run/react": "^2.17.5",
+    "@remix-run/serve": "^2.17.5",
+    "@shopify/shopify-app-remix": "^6.0.10",
+    "@shopify/shopify-app-session-storage-prisma": "^11.0.8",
+    "isbot": "^5.1.32",
+    "prisma": "^6.19.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@remix-run/dev": "^2.17.5",
+    "@shopify/app-bridge-types": "^0.7.5",
+    "@shopify/polaris-types": "^2.0.0",
+    "@types/react": "^18.3.27",
+    "@types/react-dom": "^18.3.7",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.1",
+    "vite-tsconfig-paths": "^5.1.4",
+    "vitest": "^3.2.4"
+  }
+}

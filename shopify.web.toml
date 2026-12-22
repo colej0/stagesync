@@ -1,0 +1,7 @@
+name = "StageSync"
+roles = ["frontend", "backend"]
+webhooks_path = "/webhooks/app/uninstalled"
+
+[commands]
+dev = "npx remix vite:dev"
+predev = "npx prisma generate"
